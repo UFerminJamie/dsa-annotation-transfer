@@ -147,6 +147,18 @@ class AthenaClient:
     def annotations(self, item_id: str) -> List[Dict[str, Any]]:
         return list(self.paged("/annotation", {"itemId": item_id}))
 
+    def item_folder_name(self, item_id: str) -> str:
+        """Return the containing Athena folder's display name for an item."""
+        item = self._request("GET", "/item/%s" % item_id)
+        folder_id = item.get("folderId") if isinstance(item, dict) else None
+        if not isinstance(folder_id, str) or not folder_id:
+            raise APIError("Athena item did not include its containing folder")
+        folder = self._request("GET", "/folder/%s" % folder_id)
+        name = folder.get("name") if isinstance(folder, dict) else None
+        if not isinstance(name, str) or not name:
+            raise APIError("Athena folder did not include a name")
+        return name
+
     def create_annotation(self, item_id: str, document: Dict[str, Any]) -> Dict[str, Any]:
         result = self._request("POST", "/annotation", {"itemId": item_id}, document)
         if not isinstance(result, dict) or not result.get("_id"):

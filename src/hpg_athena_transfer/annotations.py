@@ -17,6 +17,14 @@ SCIENTIFIC_RGBA_ALPHA = re.compile(
     r"(\s*\))$"
 )
 
+# Fields added by Girder when a native annotation is exported as a full
+# annotation record. They describe the record, not the annotation payload.
+DSA_RECORD_FIELDS = {
+    "_accessLevel", "_detailsCount", "_elementCount", "_elementQuery", "_id",
+    "_modelType", "_version", "created", "creatorId", "groups", "itemId",
+    "public", "updated", "updatedId",
+}
+
 
 def normalize_scientific_rgba_alpha(annotation: Dict[str, Any]) -> tuple:
     """Return a copy with exponent-form fillColor alpha written as exact decimals.
@@ -121,7 +129,12 @@ def parse_documents(raw: bytes) -> List[Dict[str, Any]]:
     documents = []
     for i, entry in enumerate(entries):
         if isinstance(entry, dict) and "annotation" in entry:
-            _require(set(entry) == {"annotation"}, "entry %d has unsupported outer wrapper fields" % i)
+            extra_fields = set(entry) - {"annotation"}
+            _require(extra_fields.issubset(DSA_RECORD_FIELDS),
+                     "entry %d has unsupported outer wrapper fields: %s" %
+                     (i, ", ".join(sorted(extra_fields - DSA_RECORD_FIELDS)))
+                     if extra_fields - DSA_RECORD_FIELDS else
+                     "entry %d has unsupported outer wrapper fields" % i)
             entry = entry["annotation"]
         try:
             documents.append(validate_annotation(entry))

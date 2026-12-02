@@ -98,6 +98,20 @@ class AnnotationTests(unittest.TestCase):
             self.assertEqual(parsed[0], original)
             self.assertEqual(parsed[0]["elements"][0]["holes"], original["elements"][0]["holes"])
 
+    def test_full_dsa_record_wrapper_ignores_record_metadata(self):
+        original = document()
+        record = {"annotation": original, "_id": "record-id", "_modelType": "annotation",
+                  "_version": 1, "itemId": "item-id", "creatorId": "user-id",
+                  "created": "2026-01-01T00:00:00Z", "updatedId": "user-id",
+                  "updated": "2026-01-01T00:00:00Z", "public": False,
+                  "groups": [], "_accessLevel": 2, "_detailsCount": 1,
+                  "_elementCount": 1, "_elementQuery": {}}
+        self.assertEqual(parse_documents(json.dumps(record).encode()), [original])
+
+    def test_unknown_dsa_record_wrapper_field_is_rejected(self):
+        with self.assertRaisesRegex(AnnotationError, "unsupported outer wrapper fields: unexpected"):
+            parse_documents(json.dumps({"annotation": document(), "unexpected": True}).encode())
+
     def test_malformed_and_invalid(self):
         for payload in (b"{broken", b"[]", b'{"annotation": {"name": "x"}}',
                         json.dumps(dict(document(), unsupported=True)).encode(),
@@ -135,6 +149,18 @@ class TransferTests(unittest.TestCase):
         repeated = transfer(client, self.source, "destination", self.manifest, apply=True)
         self.assertEqual(repeated["summary"], {"skipped-identical": 2})
         self.assertEqual(len(client.created), 2)
+
+    def test_existing_provenance_attribute_is_preserved(self):
+        original = document()
+        original["attributes"][PROVENANCE_KEY] = {"source": "upstream", "value": "keep"}
+        self.write("Exact_regions.json", original)
+        client = FakeClient()
+        result = transfer(client, self.source, "destination", self.manifest, apply=True)
+        self.assertEqual(result["summary"], {"uploaded": 1})
+        self.assertEqual(client.created[0]["annotation"]["attributes"][PROVENANCE_KEY],
+                         {"source": "upstream", "value": "keep"})
+        repeated = transfer(client, self.source, "destination", self.manifest, apply=True)
+        self.assertEqual(repeated["summary"], {"skipped-duplicate": 1})
 
     def test_duplicate_annotation_content_is_saved_once(self):
         duplicate = document()

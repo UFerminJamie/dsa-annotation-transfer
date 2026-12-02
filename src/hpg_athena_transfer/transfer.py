@@ -136,8 +136,6 @@ def transfer(client: AthenaClient, source_dir: Path, destination: str, manifest:
                 sha256 = hashlib.sha256(raw).hexdigest()
                 row["sha256"] = sha256
                 documents = parse_documents(raw)
-                if any(PROVENANCE_KEY in document.get("attributes", {}) for document in documents):
-                    raise AnnotationError("source attributes already use the reserved provenance key")
                 if slide.id not in annotation_cache:
                     annotation_cache[slide.id] = client.annotations(slide.id)
                     seen_annotations[slide.id] = set()
@@ -182,13 +180,17 @@ def transfer(client: AthenaClient, source_dir: Path, destination: str, manifest:
                         # adaptation while keeping the source file unchanged.
                         document = dict(normalized if normalize_rgba_alpha else original)
                         document["attributes"] = dict(original.get("attributes", {}))
-                        document["attributes"][PROVENANCE_KEY] = {
-                            "tool": PROVENANCE_KEY, "source_filename": source.path.name,
-                            "source_relative_path": relative_path,
-                            "sha256": sha256, "document_index": index,
-                            "annotation_type": source.kind,
-                            "color_format_adaptations": document_row["color_format_adaptations"],
-                        }
+                        # Preserve an existing source attribute with this name.
+                        # Without a free slot, content-based duplicate checks
+                        # still make retries safe, while avoiding data loss.
+                        if PROVENANCE_KEY not in document["attributes"]:
+                            document["attributes"][PROVENANCE_KEY] = {
+                                "tool": PROVENANCE_KEY, "source_filename": source.path.name,
+                                "source_relative_path": relative_path,
+                                "sha256": sha256, "document_index": index,
+                                "annotation_type": source.kind,
+                                "color_format_adaptations": document_row["color_format_adaptations"],
+                            }
                         try:
                             created = client.create_annotation(slide.id, document)
                             refreshed = client.annotations(slide.id)

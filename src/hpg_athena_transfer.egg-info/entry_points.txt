@@ -1,0 +1,2 @@
+[console_scripts]
+hpg-athena-transfer = hpg_athena_transfer.cli:main

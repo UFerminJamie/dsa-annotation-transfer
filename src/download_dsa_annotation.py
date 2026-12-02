@@ -19,15 +19,26 @@ from urllib.parse import unquote, urlsplit
 import requests
 
 
+#ANNOTATION_NAMES = (
+#    "non_globally_sclerotic_glomeruli_tuft",
+#    "tubules",
+#    "globally_sclerotic_glomeruli",
+#    "muscular_vessels",
+#    "non_globally_sclerotic_glomeruli",
+#    "peritubular_capillaries",
+#    "arteries/arterioles",
+#)
 ANNOTATION_NAMES = (
-    "non_globally_sclerotic_glomeruli_tuft",
-    "tubules",
-    "globally_sclerotic_glomeruli",
-    "muscular_vessels",
-    "non_globally_sclerotic_glomeruli",
-    "peritubular_capillaries",
-    "arteries/arterioles",
-)
+	"GSG",
+	"Glom unit non-GSG",
+	"Tubules",
+	"muscular_vessels",
+	"IFS",
+	"Glom tuft non-GSG",
+	"PTC",
+  )
+
+
 PAGE_SIZE = 500
 TIMEOUT = (10, 120)
 MAX_RETRIES = 5
